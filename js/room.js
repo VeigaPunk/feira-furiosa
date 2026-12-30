@@ -136,6 +136,8 @@ export function createHost({ name, vendor, settings, now }) {
       if (here().length >= MAX_PEOPLE) { refuse(port, 'full'); return; }
       who = { id: 'p' + nextId++, secret: secretWord(), team: inTeam('A') <= inTeam('B') ? 'A' : 'B', connected: true, vendor: 'coco', name: '' };
       members.push(who);
+      // people who came and went keep their place only for so long
+      if (members.length > 40) members.splice(members.findIndex(x => !x.host && !x.connected && !unitOf(x)), 1);
     }
     who.name = cleanName(m.name, who.name || 'P' + (members.indexOf(who) + 1));
     if (!unitOf(who)) who.vendor = pick(m.vendor, VENDOR_IDS, who.vendor);

@@ -252,6 +252,7 @@ export function createMirror(m, now, sendThumbs) {
       if (ev.type === 'score' && !arena.drops[ev.team]) continue;
       events.push(ev);
     }
+    if (events.length > 300) events.splice(0, events.length - 300);     // nobody is looking: the app is in the background
   }
 
   function shown() { return offset === null ? 0 : now() + offset - LATE_MS; }

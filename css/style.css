@@ -584,6 +584,8 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 400; letter-spacing:
 .howto-list span { font-size: 16px; color: #3d281b; line-height: 1.45; font-weight: 600; }
 
 /* ---------- with friends: join screen and room ---------- */
+/* with the keyboard up the sheet can be taller than what is left of the screen: its top stays in reach */
+#screen-online { justify-content: safe center; }
 .btn-friends { background: var(--teal); color: #fff6e3; text-shadow: 0 2px 0 rgba(36, 21, 15, .45); }
 .btn-friends .ic { width: 28px; height: 28px; color: var(--ochre); }
 .btn:disabled { opacity: .5; }
@@ -606,8 +608,9 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 400; letter-spacing:
 .lobby-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .lobby-head > div { min-width: 0; }
 .lobby-head .btn { width: auto; padding-inline: 14px; }
-.lobby-body .vendor-strip { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-.lobby-body .vendor-chip .vn { font-size: clamp(9px, 2.6vw, 11px); }
+.lobby-body .vendor-strip { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; }
+.lobby-body .vendor-chip { padding-inline: 0; }
+.lobby-body .vendor-chip .vn { font-size: clamp(9px, 2.6vw, 11px); letter-spacing: 0; }
 .room-code {
   border: 0; background: none; padding: 0; font-family: var(--font-display); font-size: clamp(29px, 9.2vw, 38px); line-height: 1.1;
   letter-spacing: .08em; color: var(--ink); min-height: 44px;
@@ -650,8 +653,8 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 400; letter-spacing:
   position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 104px); z-index: 30;
   transform: translateX(-50%); background: var(--paper); color: var(--paper-ink);
   border: var(--bd); box-shadow: 0 4px 0 var(--ink);
-  padding: 9px 18px; border-radius: 99px; font-size: 15px; font-weight: 900;
-  pointer-events: none; white-space: nowrap; max-width: 92vw; overflow: hidden; text-overflow: ellipsis;
+  padding: 9px 18px; border-radius: 22px; font-size: 15px; font-weight: 900;
+  pointer-events: none; width: max-content; max-width: 92vw; text-align: center;
 }
 /* in a room the bottom belongs to the start button */
 #screen-lobby.show ~ #toast { top: calc(env(safe-area-inset-top, 0px) + 8px); bottom: auto; }
