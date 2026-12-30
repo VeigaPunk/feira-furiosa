@@ -22,16 +22,20 @@ export function cacheEls() {
     'res-line', 'res-coins', 'toast', 'rain', 'btn-music', 'btn-sfx', 'btn-lang-pause', 'loading-text', 'crate-arrow',
     'self-icon', 'self-hp-fill', 'self-hp-num', 'ab-attack-ic', 'res-stamp',
     'crate-prog', 'crate-prog-label', 'crate-prog-fill', 'respawn-box', 'respawn-num', 'respawn-txt',
-    'storm-warn', 'storm-warn-txt', 'arrow-rot', 'arrow-lbl',
+    'storm-warn', 'storm-warn-txt', 'arrow-rot', 'arrow-lbl', 'hud-note', 'screen-online', 'screen-lobby',
+    'pause-title', 'btn-restart', 'btn-quit', 'btn-again', 'btn-tomenu',
     'res-ko', 'res-time', 'res-extra', 'res-extra-lbl', 'res-total'
   ].forEach(id => { el[id] = $(id); });
 }
 
 /* ---------------- screens ---------------- */
 
-const SCREENS = ['screen-loading', 'screen-menu', 'screen-setup', 'screen-pause', 'screen-results', 'screen-howto'];
+const SCREENS = ['screen-loading', 'screen-menu', 'screen-setup', 'screen-pause', 'screen-results', 'screen-howto', 'screen-online', 'screen-lobby'];
+let screen = null;
+export const currentScreen = () => screen;
 
 export function show(name) {
+  screen = name;
   for (const s of SCREENS) el[s].classList.toggle('show', s === name);
   if (name === 'screen-setup') rectCache = null;
   const playing = name === null;
@@ -46,11 +50,11 @@ export function hideAll() {
 
 export function setLoadingText(msg) { el['loading-text'].textContent = msg; }
 
-export function toast(msg) {
+export function toast(msg, ms = 1600) {
   el.toast.textContent = msg;
   el.toast.classList.remove('hide');
   clearTimeout(toast._t);
-  toast._t = setTimeout(() => el.toast.classList.add('hide'), 1600);
+  toast._t = setTimeout(() => el.toast.classList.add('hide'), ms);
 }
 
 /* ---------------- setup screen ---------------- */
@@ -227,7 +231,7 @@ export function initBars(world) {
   barEls.clear();
   for (const u of world.units) {
     const d = document.createElement('div');
-    d.className = 'ubar' + (u.isPlayer ? ' me' : (u.team === 'A' ? '' : ' b'));
+    d.className = 'ubar' + (u.isPlayer ? ' me' : (u.team === 'A' ? '' : ' b') + (u.person ? ' person' : ''));
     d.innerHTML = `<span class="nm"></span><span class="fill"><i></i></span>`;
     el.bars.appendChild(d);
     barEls.set(u.id, { root: d, fill: d.querySelector('i'), nm: d.querySelector('.nm'), lastW: -1, lastX: null, lastY: null, lastLead: -1, lastNm: '', lastDisp: '' });
@@ -367,7 +371,7 @@ export function syncBars(world) {
       if (b.lastDisp !== 'none') { b.root.style.display = 'none'; b.lastDisp = 'none'; }
       continue;
     }
-    const nmTxt = u.isPlayer ? t('you') : u.v.short;
+    const nmTxt = u.isPlayer ? t('you') : (u.name || u.v.short);
     if (b.lastNm !== nmTxt) { b.nm.textContent = nmTxt; b.lastNm = nmTxt; }
     const hpPct = Math.max(0, Math.round((u.hp / u.maxHp) * 100));
     if (b.lastW !== hpPct) { b.fill.style.width = hpPct + '%'; b.lastW = hpPct; }
@@ -454,6 +458,23 @@ export function syncArrow(world) {
   if (el['arrow-rot']) el['arrow-rot'].style.transform = `rotate(${deg.toFixed(0)}deg)`;
   a.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
   a.classList.remove('hide');
+}
+
+// a line over an online match: who is away, or that you are watching
+export function note(text) {
+  if (el['hud-note'].textContent === text) return;
+  el['hud-note'].textContent = text;
+  el['hud-note'].classList.toggle('hide', !text);
+}
+
+// The same buttons say other things in an online match.
+export function onlineLabels(online, host) {
+  const say = (id, key) => { el[id].dataset.i18n = key; el[id].textContent = t(key); };
+  say('pause-title', online ? 'matchGoesOn' : 'paused');
+  say('btn-quit', online ? (host ? 'endMatch' : 'leaveRoom') : 'quit');
+  say('btn-again', online ? 'backToRoom' : 'playAgain');
+  el['btn-restart'].classList.toggle('hide', online);
+  el['btn-tomenu'].classList.toggle('hide', online);
 }
 
 /* ---------------- results ---------------- */

@@ -27,7 +27,8 @@ const angDiff = (a, b) => {
   return d;
 };
 
-let uid = 1;
+let uid = 1, shotId = 1;
+const noInput = () => ({ mx: 0, mz: 0, ax: 0, az: 0, aiming: false, fire: false, sup: false });
 
 function crateHome(arena, roundNum) {
   const arr = arena.crateSpawns || [[0, 0]];
@@ -35,6 +36,36 @@ function crateHome(arena, roundNum) {
   return { x: p[0], z: p[1] };
 }
 
+// The same market seen from the other end: rival team at the top, your own stall at the bottom.
+export function flipArena(a) {
+  const turn = o => ({ ...o, x: -o.x, z: -o.z });
+  const spots = l => l.map(([x, z]) => [-x, -z]);
+  return {
+    ...a,
+    walls: a.walls.map(turn), stalls: a.stalls.map(turn), awnings: a.awnings.map(turn), puddles: a.puddles.map(turn),
+    drops: { A: turn(a.drops.B), B: turn(a.drops.A) },
+    spawns: { A: spots(a.spawns.B), B: spots(a.spawns.A) },
+    crateSpawns: spots(a.crateSpawns), ffa: spots(a.ffa)
+  };
+}
+
+// cached solid list — rebuilt only when a stall breaks (zero per-frame array allocation)
+export function addSolids(world) {
+  world._solidList = [];
+  world._solidsDirty = true;
+  world.solids = () => {
+    if (world._solidsDirty) {
+      const out = world._solidList;
+      out.length = 0;
+      for (const w of world.arena.walls) out.push(w);
+      for (const s of world.stalls) if (s.alive) out.push(s);
+      world._solidsDirty = false;
+    }
+    return world._solidList;
+  };
+}
+
+// cfg.people (online play): [{ key, name, vendorId, team }], the local player first. Without it, one player and bots.
 export function createMatch(cfg) {
   const arena = getArena(cfg.arenaIndex);
   const diff = DIFFS[cfg.diff] || DIFFS.normal;
@@ -55,17 +86,24 @@ export function createMatch(cfg) {
     crate: null,
     storm: null,
     player: null,
-    input: { mx: 0, mz: 0, ax: 0, az: 0, aiming: false, fire: false, sup: false },
+    input: noInput(),
     stalls: arena.stalls.map(s => ({ x: s.x, z: s.z, w: s.w, d: s.d, hp: s.hp, maxHp: s.hp, alive: true, flash: 0 })),
     shotsFired: 0
   };
 
   // ---- roster ----
-  const others = VENDORS.filter(v => v.id !== cfg.vendorId).map(v => v.id);
+  const people = cfg.people || [{ key: 'me', name: '', vendorId: cfg.vendorId, team: 'A' }];
+  const taken = new Set(people.map(p => p.vendorId));
+  const others = VENDORS.filter(v => !taken.has(v.id)).map(v => v.id);
   for (let i = others.length - 1; i > 0; i--) {
     const j = Math.floor(rnd() * (i + 1));
     [others[i], others[j]] = [others[j], others[i]];
   }
+
+  // bots take the vendors nobody picked, then start over
+  const pool = cfg.people ? VENDORS.map(v => v.id) : others;
+  let dealt = 0;
+  const nextBot = () => { const i = dealt++; return i < others.length ? others[i] : pool[(i - others.length) % pool.length]; };
 
   let botMods = { hp: diff.power, speed: diff.speed, dmg: diff.power };
   let pMods = cfg.mods || { hp: 1, speed: 1, dmg: 1 };
@@ -74,8 +112,9 @@ export function createMatch(cfg) {
     pMods = { hp: pMods.hp * 1.3, speed: pMods.speed, dmg: pMods.dmg };
   }
 
-  const make = (vendorId, team, x, z, isPlayer, mods, spawnIdx) => {
+  const make = (vendorId, team, x, z, person, mods, spawnIdx) => {
     const v = getVendor(vendorId);
+    const isPlayer = !!person && person === people[0];
     let speed = v.speed * mods.speed;
     if (v.passive.kind === 'swift') speed *= v.passive.mul;
     const u = {
@@ -83,6 +122,12 @@ export function createMatch(cfg) {
       v,
       team,
       isPlayer,
+      person: !!person,          // belongs to somebody, here or online
+      human: !!person,           // follows `input`; false while a bot stands in for somebody who is away
+      key: person ? person.key : '',
+      name: person ? person.name : '',
+      input: isPlayer ? world.input : noInput(),
+      place: 0,
       spawnIdx,
       x, z,
       angle: 0,
@@ -133,10 +178,14 @@ export function createMatch(cfg) {
   };
 
   if (cfg.mode === 'crate') {
-    const sp = arena.spawns;
-    world.player = make(cfg.vendorId, 'A', sp.A[0][0], sp.A[0][1], true, pMods, 0);
-    for (let i = 1; i < 3; i++) make(others[i - 1], 'A', sp.A[i][0], sp.A[i][1], false, botMods, i);
-    for (let i = 0; i < 3; i++) make(others[i + 2], 'B', sp.B[i][0], sp.B[i][1], false, botMods, i);
+    for (const team of ['A', 'B']) {
+      const mine = people.filter(p => p.team === team).slice(0, 3);
+      for (let i = 0; i < 3; i++) {
+        const [x, z] = arena.spawns[team][i];
+        const u = mine[i] ? make(mine[i].vendorId, team, x, z, mine[i], pMods, i) : make(nextBot(), team, x, z, null, botMods, i);
+        if (u.isPlayer) world.player = u;
+      }
+    }
     const ch = crateHome(arena, 0);
     world.crate = { x: ch.x, z: ch.z, carrier: null, lock: 2.4, channel: 0, flight: null, contested: false, roundNum: 0 };
   } else {
@@ -145,26 +194,16 @@ export function createMatch(cfg) {
       const j = Math.floor(rnd() * (i + 1));
       [spots[i], spots[j]] = [spots[j], spots[i]];
     }
-    world.player = make(cfg.vendorId, 'F', spots[0][0], spots[0][1], true, pMods, 0);
-    for (let i = 1; i < 8; i++) make(others[(i - 1) % others.length], 'F', spots[i][0], spots[i][1], false, botMods, i);
+    for (let i = 0; i < 8; i++) {
+      const p = people[i];
+      const u = p ? make(p.vendorId, 'F', spots[i][0], spots[i][1], p, pMods, i) : make(nextBot(), 'F', spots[i][0], spots[i][1], null, botMods, i);
+      if (u.isPlayer) world.player = u;
+    }
     const startR = Math.max(arena.halfW, arena.halfD) * 1.2;
     world.storm = { r: startR, startR, endR: 3.2, dps: 9 };
   }
 
-  // cached solid list — rebuilt only when a stall breaks (zero per-frame array allocation)
-  world._solidList = [];
-  world._solidsDirty = true;
-  world.solids = () => {
-    if (world._solidsDirty) {
-      const out = world._solidList;
-      out.length = 0;
-      for (const w of arena.walls) out.push(w);
-      for (const s of world.stalls) if (s.alive) out.push(s);
-      world._solidsDirty = false;
-    }
-    return world._solidList;
-  };
-
+  addSolids(world);
   return world;
 }
 
@@ -228,8 +267,8 @@ function nearestEnemy(world, u, visibleOnly) {
 function charge(u, amount) {
   if (u.superCharge >= 100) return;
   u.superCharge = Math.min(100, u.superCharge + amount);
-  if (u.superCharge >= 100 && u.isPlayer) {
-    worldRef.events.push({ type: 'ready' });
+  if (u.superCharge >= 100 && u.person) {
+    worldRef.events.push({ type: 'ready', id: u.id });
   }
 }
 // small indirection so charge() can reach the active world
@@ -271,7 +310,7 @@ function kill(world, t, src) {
   t.parryOn = false;
   t.pushX = t.pushZ = 0;
   t.windupT = 0;
-  world.events.push({ type: 'kill', x: t.x, z: t.z, id: t.id, byPlayer: !!(src && src.isPlayer) });
+  world.events.push({ type: 'kill', x: t.x, z: t.z, id: t.id, by: src ? src.id : 0 });
   if (src) src.kills++;
   if (world.crate && world.crate.carrier === t) {
     world.crate.carrier = null;
@@ -280,20 +319,29 @@ function kill(world, t, src) {
   if (world.mode === 'crate') {
     t.respawn = RESPAWN_TIME;
   } else {
-    const alive = world.units.filter(u => u.alive).length;
-    if (t.isPlayer) {
-      endMatch(world, { win: false, place: alive + 1, reason: 'dead' });
-    } else if (alive <= 1 && world.player.alive) {
-      endMatch(world, { win: true, place: 1, reason: 'last' });
+    const left = world.units.filter(u => u.alive);
+    t.place = left.length + 1;
+    // over when one vendor is left, or when only bots would be left to watch
+    if (left.length <= 1 || !left.some(u => u.human)) {
+      left.sort((a, b) => b.hp - a.hp).forEach((u, i) => { u.place = i + 1; });
+      endMatch(world, left.length <= 1 ? 'last' : 'dead');
     }
   }
 }
 
-function endMatch(world, result) {
+// How the match ended for one vendor: { win, place, reason }. Place 0 is a draw.
+export function resultFor(world, u) {
+  if (world.mode === 'storm') return { win: u.place === 1, place: u.place, reason: u.place === 1 ? 'last' : 'dead' };
+  const us = world.score[u.team], them = world.score[u.team === 'A' ? 'B' : 'A'];
+  return { win: us > them, place: us === them ? 0 : us > them ? 1 : 2, reason: world.endReason };
+}
+
+function endMatch(world, reason) {
   if (world.over) return;
   world.over = true;
-  world.result = result;
-  world.events.push({ type: 'end', result });
+  world.endReason = reason;
+  world.result = resultFor(world, world.player);
+  world.events.push({ type: 'end' });
 }
 
 /* ------------------------------------------------------------------ */
@@ -309,6 +357,7 @@ function spawnProj(world, u, angle, m, dmg, isSuper, landDistOverride) {
     const a = angle + off + (rnd() - 0.5) * (pellets > 1 ? 0.04 : 0);
     const sp = m.speed * (pellets > 1 ? 0.94 + rnd() * 0.14 : 1);
     world.projectiles.push({
+      id: shotId++,
       x: u.x + Math.sin(a) * (u.radius + 0.25),
       z: u.z + Math.cos(a) * (u.radius + 0.25),
       vx: Math.sin(a) * sp,
@@ -401,7 +450,7 @@ function burst(world, u, m, dmg) {
 }
 
 function addHazard(world, x, z, r, life, dps, slow, owner, kind) {
-  world.hazards.push({ x, z, r, life, dps, slow, owner, team: owner ? owner.team : null, kind: kind || 'thorn', tick: 0 });
+  world.hazards.push({ id: shotId++, x, z, r, life, dps, slow, owner, team: owner ? owner.team : null, kind: kind || 'thorn', tick: 0 });
 }
 
 function castSuper(world, u, angle) {
@@ -470,7 +519,7 @@ function startWindup(world, u, isSuper, angle) {
 }
 
 function releaseWindup(world, u) {
-  const angle = u.isPlayer ? u.aimAngle : u.windupAngle;
+  const angle = u.human ? u.aimAngle : u.windupAngle;
   const isSuper = u.windupSuper;
   u.windupT = 0;
   u.windupSuper = false;
@@ -514,6 +563,9 @@ function blocked(rects, x, z, r) {
     if (dx * dx + dz * dz < r * r) return true;
   }
   return false;
+}
+export function hitsSolid(world, x, z, r) {
+  return blocked(world.solids(), x, z, r) || blockedBounds(world.arena, x, z, r);
 }
 function blockedBounds(arena, x, z, r) {
   return Math.abs(x) > arena.halfW - r || Math.abs(z) > arena.halfD - r;
@@ -559,7 +611,7 @@ function unitTimers(world, u, dt) {
   }
 }
 
-function moveUnit(world, u, dt) {
+export function moveUnit(world, u, dt) {
   const arena = world.arena;
   let sp = u.baseSpeed * (u.slowT > 0 ? u.slowMul : 1) * u.superSpeedMul;
   if (u.carrier) sp *= CARRY_SPEED;
@@ -687,7 +739,7 @@ function chooseTarget(world, u) {
       // anti-dogpile: count how many rival bots are already chasing this target
       let chasers = 0;
       for (const b of world.units) {
-        if (!b.alive || b.isPlayer || b === u) continue;
+        if (!b.alive || b.human || b === u) continue;
         if (b.ai && b.ai.target === o) chasers++;
       }
       if (chasers >= 1) d += 2.0 + (chasers >= 2 ? (chasers - 1) * 6.5 : 0);
@@ -1019,8 +1071,8 @@ function botThink(world, u, dt) {
 /* player input                                                       */
 /* ------------------------------------------------------------------ */
 
-function playerThink(world, u, dt) {
-  const inp = world.input;
+export function playerThink(world, u, dt) {
+  const inp = u.input;
   u.move.x = inp.mx;
   u.move.z = inp.mz;
   u.wantFire = false;
@@ -1240,7 +1292,7 @@ function stepCrate(world, dt) {
     if (best) {
       c.carrier = best;
       best.carrier = true;
-      world.events.push({ type: 'pickup', x: c.x, z: c.z, byPlayer: best.isPlayer });
+      world.events.push({ type: 'pickup', x: c.x, z: c.z });
     }
   }
 
@@ -1260,10 +1312,9 @@ function stepCrate(world, dt) {
       c.channel += dt;
       if (c.channel >= CARRY_CHANNEL) {
         world.score[c.carrier.team]++;
-        world.events.push({ type: 'score', team: c.carrier.team, byPlayer: c.carrier.isPlayer, x: c.carrier.x, z: c.carrier.z });
+        world.events.push({ type: 'score', team: c.carrier.team, x: c.carrier.x, z: c.carrier.z });
         if (world.score[c.carrier.team] >= CRATE_TARGET) {
-          const win = world.score.A > world.score.B;
-          endMatch(world, { win, place: win ? 1 : 2, reason: 'crate' });
+          endMatch(world, 'crate');
           return;
         }
         softResetCrate(world);
@@ -1385,8 +1436,7 @@ export function step(world, dt) {
   world.time += dt;
 
   if (world.mode === 'crate' && world.time > CRATE_TIME) {
-    const a = world.score.A, b = world.score.B;
-    endMatch(world, { win: a > b, place: a === b ? 0 : (a > b ? 1 : 2), reason: 'time' });
+    endMatch(world, 'time');
     return;
   }
 
@@ -1404,7 +1454,7 @@ export function step(world, dt) {
     unitTimers(world, u, dt);
     u.hidden = inAwning(world.arena, u.x, u.z);
 
-    if (u.isPlayer) playerThink(world, u, dt);
+    if (u.human) playerThink(world, u, dt);
     else botThink(world, u, dt);
 
     if (u.wantPass && u.carrier) passCrate(world, u);
