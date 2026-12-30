@@ -20,7 +20,7 @@ Um jogo de arena em 3D, três contra três, para Android. Seis feirantes brigam 
 
 HTML, CSS e JavaScript, com [three.js](https://threejs.org). Os modelos, as arenas e os sons são feitos no código, sem imagens nem arquivos de áudio. `index.html` abre o jogo, `js/` tem os módulos e `vendor/` tem a biblioteca e as fontes. `android/` é o aplicativo, uma WebView com os arquivos deste repositório, que só usa a internet nas salas com amigos.
 
-Numa sala, a partida roda no celular de quem a criou. O servidor público do [PeerJS](https://peerjs.com) apresenta os celulares, e a partida segue direto de um para o outro por WebRTC (ou por um servidor de passagem, quando a rede não deixa). Por isso, quem está na mesma sala pode ver o endereço IP dos outros: jogue com quem você conhece. Não há conta nem cadastro. `js/room.js` tem as regras da sala, `js/sync.js` a partida pela rede e `js/net.js` a conexão.
+Numa sala, a partida roda no celular de quem a criou. O servidor público do [PeerJS](https://peerjs.com) apresenta os celulares, e a partida segue direto de um para o outro por WebRTC, com servidores STUN do Google e da Cloudflare para cada um descobrir o próprio endereço. Por isso, quem está na mesma sala pode ver o endereço IP dos outros: jogue com quem você conhece. Não há servidor de passagem: em algumas redes, principalmente de dados móveis, dois celulares podem não conseguir se conectar, e o jogo avisa. Não há conta nem cadastro. `js/room.js` tem as regras da sala, `js/sync.js` a partida pela rede e `js/net.js` a conexão.
 
 ```sh
 python3 -m http.server                          # jogar no navegador

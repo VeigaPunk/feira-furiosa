@@ -41,8 +41,11 @@ function loadPeerJS() {
   return loading;
 }
 
-// Tests point the game at their own signalling server; everybody else gets PeerJS's defaults.
-const options = () => ({ debug: 0, ...(window.__ffPeer || {}) });
+// STUN tells each phone its own public address, so that the two can find a way to each other. There is no relay:
+// PeerJS's own relays no longer answer, so two strict networks may not connect, and the screen then says what to try.
+const ice = { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }] };
+// Tests point the game at their own signalling server.
+const options = () => ({ debug: 0, config: ice, ...(window.__ffPeer || {}) });
 
 const timeout = (ms, err) => new Promise((_, reject) => setTimeout(() => reject(err), ms));
 
