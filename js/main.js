@@ -4,7 +4,7 @@ import { getVendor } from './vendors.js';
 import * as Save from './save.js';
 import * as A from './audio.js';
 
-let UI, R, E;
+let UI, R, E, Online;
 const state = { name: 'loading', world: null };
 const keys = new Set();
 
@@ -23,10 +23,11 @@ async function boot() {
   const d = Save.get();
 
   try {
-    [UI, R, E] = await Promise.all([
+    [UI, R, E, Online] = await Promise.all([
       import('./ui.js'),
       import('./render3d.js'),
-      import('./engine.js')
+      import('./engine.js'),
+      import('./online.js')
     ]);
   } catch (err) {
     fatal(err);
@@ -57,11 +58,19 @@ async function boot() {
 
   wireDom();
   wireInput();
+  Online.init({
+    show(name) { UI.show(name); if (name === 'screen-menu') UI.refreshCoins(); },
+    play: beginWorld, leave: leaveWorld, where: () => state.name,
+    setup: () => UI.getSetup(), setVendor: id => UI.selectVendor(id), toast: UI.toast, sfx: A.sfx
+  });
 
   state.name = 'menu';
   UI.show('screen-menu');
+  Online.invited(new URLSearchParams(location.search).get('room'));
   window.__ff = {
     state, pause, startMatch, quitToMenu, setLanguage,
+    // for the Android app
+    back, room: Online.roomState, invite: Online.invited,
     pump(n = 1, dt = 1 / 60) { for (let i = 0; i < n; i++) tick(dt); },
     forceEnd(win = true) {
       if (!state.world || state.world.over) return;
@@ -100,7 +109,7 @@ function wireDom() {
   on('btn-resume', () => pause(false));
   on('btn-restart', () => { hideOverlays(); startMatch(); });
   on('btn-quit', () => quitToMenu());
-  on('btn-again', () => startMatch());
+  on('btn-again', () => { if (state.world && state.world.online) { leaveWorld(); Online.showRoom(); } else startMatch(); });
   on('btn-tomenu', () => quitToMenu());
 
   document.getElementById('btn-sound').addEventListener('click', () => {
@@ -171,7 +180,9 @@ function wireDom() {
   window.addEventListener('orientationchange', () => setTimeout(() => { UI.invalidatePreviewRect(); R.resize(); }, 250));
 
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden && state.name === 'playing') pause(true);
+    // an online match does not stop: online.js puts it on hold or hands this vendor to a bot
+    if (document.hidden && state.name === 'playing') { if (state.world.online) clearInput(); else pause(true); }
+    Online.hidden(document.hidden);
     A.setBackground(!!document.hidden);
   });
 }
@@ -301,6 +312,7 @@ function wireInput() {
   zoneR.addEventListener('pointercancel', endAim);
 
   window.addEventListener('keydown', e => {
+    if (e.target.tagName === 'INPUT') return;
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key.toLowerCase();
     keys.add(k);
     if (k === ' ' || k === 'arrowup' || k === 'arrowdown' || k === 'arrowleft' || k === 'arrowright') e.preventDefault();
@@ -348,20 +360,26 @@ function clearInput() {
 
 function startMatch() {
   const cfg = UI.getSetup();
-  const mods = Save.modsFor(cfg.vendor);
-  clearInput();
-  hitStop = 0; hitStopCd = 0;
-  state.world = E.createMatch({
+  beginWorld(E.createMatch({
     vendorId: cfg.vendor,
     mode: cfg.mode,
     diff: cfg.diff,
     arenaIndex: cfg.arena,
-    mods
-  });
+    mods: Save.modsFor(cfg.vendor)
+  }));
+}
+
+// Puts a match on the screen: a local one, one that this phone hosts, or the picture of somebody else's.
+function beginWorld(world) {
+  clearInput();
+  hitStop = 0; hitStopCd = 0;
+  state.world = world;
   state.name = 'playing';
   R.resetShake();
-  UI.initBars(state.world);
-  UI.setRain(cfg.mode === 'storm');
+  UI.initBars(world);
+  UI.note('');
+  UI.onlineLabels(!!world.online, Online.hosting());
+  UI.setRain(world.mode === 'storm');
   UI.show(null);
   A.unlock();
   A.setIntensity(0.25);
@@ -389,6 +407,13 @@ function pause(p) {
 }
 
 function quitToMenu() {
+  if (state.world && state.world.online && !state.world.over) { Online.leaveMatch(); return; }
+  leaveWorld();
+  UI.buildSetup();
+  UI.show('screen-menu');
+}
+
+function leaveWorld() {
   state.world = null;
   state.name = 'menu';
   hitStop = 0;
@@ -396,8 +421,17 @@ function quitToMenu() {
   R.dispose();
   UI.setRain(false);
   UI.refreshCoins();
-  UI.buildSetup();
-  UI.show('screen-menu');
+}
+
+// Android's Back, offered to the game first. Returns true when it was used.
+function back() {
+  const screen = UI.currentScreen();
+  if (state.name === 'playing') pause(true);
+  else if (screen === 'screen-howto') UI.show(state.world ? 'screen-pause' : 'screen-menu');
+  else if (state.name === 'paused') pause(false);
+  else if (state.name === 'setup') { state.name = 'menu'; UI.show('screen-menu'); UI.refreshCoins(); }
+  else return Online.back(screen);
+  return true;
 }
 
 function coinsFor(world, res) {
@@ -437,7 +471,7 @@ function finishMatch() {
 
 let lastFrame = performance.now();
 let clock = 0;
-let hitStop = 0, hitStopCd = 0;
+let hitStop = 0, hitStopCd = 0, keyWalk = false;
 let reducedMotionFlag = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
 function triggerHitStop(sec, force) {
@@ -482,10 +516,11 @@ function frame(now) {
       else if (avg < 0.019 && dpr < 1.5) R.setDPR(Math.min(1.5, dpr + 0.1));
     }
   }
-  tick(dt);
+  tick(dt, Math.min(0.25, Math.max(dt, rawDt)));
 }
 
-function tick(dt) {
+// `real` is the time that passed: an online match keeps to it, however slowly this phone draws.
+function tick(dt, real = dt) {
   clock += dt;
 
   if (state.name === 'menu' || state.name === 'loading') {
@@ -501,9 +536,11 @@ function tick(dt) {
   const world = state.world;
   if (!world) { R.clearFrame(); return; }
 
-  if (state.name === 'playing') {
+  // an online match goes on behind the menu
+  const live = state.name === 'playing' || (state.name === 'paused' && world.online);
+  if (live) {
     hitStopCd = Math.max(0, hitStopCd - dt);
-    if (hitStop > 0) {
+    if (hitStop > 0 && !world.online) {
       // short hit stop: freeze combat simulation, keep sparks & camera shake alive
       hitStop = Math.max(0, hitStop - dt);
     } else {
@@ -511,7 +548,7 @@ function tick(dt) {
       if (inp.aim.held && !inp.aim.moved && performance.now() - inp.aim.t0 > 260) world.input.fire = true;
 
       // keyboard movement when no thumb is on the stick
-      if (inp.move.id === null) {
+      if (inp.move.id === null && state.name === 'playing') {
         let kx = 0, kz = 0;
         if (keys.has('a') || keys.has('arrowleft')) kx -= 1;
         if (keys.has('d') || keys.has('arrowright')) kx += 1;
@@ -521,22 +558,26 @@ function tick(dt) {
           const l = Math.hypot(kx, kz);
           world.input.mx = kx / l;
           world.input.mz = kz / l;
+          keyWalk = true;
+        } else if (keyWalk) {
+          world.input.mx = world.input.mz = 0;
+          keyWalk = false;
         }
       }
 
-      E.step(world, dt);
-      const events = E.drainEvents(world);
-      handleEvents(world, events);
-      if (world.over && state.name === 'playing') finishMatch();
+      if (!world.online) E.step(world, dt);
+      handleEvents(world, world.online ? Online.frame(world, real) : E.drainEvents(world));
+      if (world.online) UI.note(Online.note(world));
+      if (world.over) finishMatch();
       updateMusicIntensity(world);
       UI.hud(world);
     }
   }
 
-  R.renderGame(world, state.name === 'paused' ? 0 : dt, clock);
+  R.renderGame(world, live || state.name === 'results' ? dt : 0, clock);
   UI.syncBars(world);
   UI.syncArrow(world);
-  UI.tickDamageNumbers(state.name === 'paused' ? 0 : dt);
+  UI.tickDamageNumbers(live || state.name === 'results' ? dt : 0);
 }
 
 function handleEvents(world, events) {
@@ -584,13 +625,12 @@ function handleEvents(world, events) {
         R.addFruitPlanks(ev.x, ev.z, false);
         break;
       case 'kill': {
-        const pl = world.player;
         A.sfx('kill');
         R.addSparks(ev.x, ev.z, 14, 0xffc531, 7, 0.9);
         R.addConfetti(ev.x, ev.z, 22);
         R.addRing(ev.x, ev.z, 0.4, 2.6, 0.45, 0xe8452c);
         R.addShake(0.35);
-        if (ev.byPlayer || (pl && ev.id === pid)) triggerHitStop(0.065, true);
+        if (ev.by === pid || ev.id === pid) triggerHitStop(0.065, true);
         break;
       }
       case 'break': {
@@ -680,6 +720,7 @@ function handleEvents(world, events) {
         R.addRing(ev.x, ev.z, 0.3, 1.3, 0.25, 0x8ef4ff);
         break;
       case 'ready':
+        if (ev.id !== pid) break;
         A.sfx('ready');
         if (world.player) R.addRing(world.player.x, world.player.z, 0.4, 1.8, 0.4, 0xffc531);
         break;

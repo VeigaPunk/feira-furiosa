@@ -62,11 +62,11 @@ android {
     defaultConfig {
         applicationId = "io.github.veigapunk.feirafuriosa"
         // Android 8.0: adaptive vector launcher icons need no raster fallback, and every supported device
-        // runs the Play-updated Chromium WebView with ES modules, WebGL 2 and WebViewAssetLoader.
+        // runs the Play-updated Chromium WebView with ES modules, WebGL 2, WebRTC and WebViewAssetLoader.
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
     }
 
     signingConfigs {

@@ -1,4 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name" translatable="false">Feira Furiosa</string>
+    <string name="share_title">Invite to the room</string>
+    <string name="bad_invite">That invitation has no valid room code.</string>
+    <string name="room_channel">Open room</string>
+    <string name="room_host">Hosting room %1$s</string>
+    <string name="room_guest">In room %1$s</string>
+    <string name="room_text">The room stays connected while you use another app.</string>
 </resources>

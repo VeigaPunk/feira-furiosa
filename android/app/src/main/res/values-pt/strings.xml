@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="share_title">Convidar para a sala</string>
+    <string name="bad_invite">Esse convite não tem um código de sala válido.</string>
+    <string name="room_channel">Sala aberta</string>
+    <string name="room_host">Dono da sala %1$s</string>
+    <string name="room_guest">Na sala %1$s</string>
+    <string name="room_text">A sala continua conectada enquanto você usa outro aplicativo.</string>
+</resources>

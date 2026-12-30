@@ -108,6 +108,7 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 400; letter-spacing:
   text-shadow: -1px -1px 0 var(--ink), 1px -1px 0 var(--ink), -1px 1px 0 var(--ink), 1px 1px 0 var(--ink);
 }
 .ubar.me .nm { color: var(--ochre); }
+.ubar.person .nm { font-size: 12px; }
 
 /* ---------- touch sticks ---------- */
 #zones { position: fixed; inset: 0; z-index: 4; display: none; }
@@ -582,13 +583,81 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 400; letter-spacing:
 .howto-list b { font-size: 16px; font-weight: 900; color: var(--ink); }
 .howto-list span { font-size: 16px; color: #3d281b; line-height: 1.45; font-weight: 600; }
 
+/* ---------- with friends: join screen and room ---------- */
+/* with the keyboard up the sheet can be taller than what is left of the screen: its top stays in reach */
+#screen-online { justify-content: safe center; }
+.btn-friends { background: var(--teal); color: #fff6e3; text-shadow: 0 2px 0 rgba(36, 21, 15, .45); }
+.btn-friends .ic { width: 28px; height: 28px; color: var(--ochre); }
+.btn:disabled { opacity: .5; }
+.btn-slim { min-height: 46px; padding-block: 8px; font-size: 17px; }
+.field { display: flex; flex-direction: column; gap: 5px; }
+.sheet input {
+  width: 100%; min-width: 0; min-height: 50px; padding: 8px 13px; border-radius: 12px; border: var(--bd);
+  background: #fffaf0; color: var(--ink); font-family: var(--font-body); font-size: 19px; font-weight: 800;
+  -webkit-user-select: text; user-select: text;
+}
+.sheet input::placeholder { color: #8a6e58; font-weight: 700; text-transform: none; letter-spacing: 0; font-size: 17px; }
+.or { text-align: center; font-family: var(--font-sign); font-size: 16px; font-weight: 700; color: var(--on-paper-dim); }
+.code-row { display: flex; gap: 8px; }
+.code-row input { flex: 1; text-transform: uppercase; letter-spacing: .12em; }
+.code-row .btn { width: auto; flex: 0 0 auto; }
+.net-msg { font-size: 16px; font-weight: 700; color: var(--tomato-deep); }
+
+#screen-lobby { padding: calc(env(safe-area-inset-top, 0px) + 18px) 12px calc(env(safe-area-inset-bottom, 0px) + 12px); }
+.lobby-sheet { padding: 20px 14px 14px; gap: 10px; max-height: 100%; min-height: 0; }
+.lobby-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.lobby-head > div { min-width: 0; }
+.lobby-head .btn { width: auto; padding-inline: 14px; }
+.lobby-body .vendor-strip { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; }
+.lobby-body .vendor-chip { padding-inline: 0; }
+.lobby-body .vendor-chip .vn { font-size: clamp(9px, 2.6vw, 11px); letter-spacing: 0; }
+.room-code {
+  border: 0; background: none; padding: 0; font-family: var(--font-display); font-size: clamp(29px, 9.2vw, 38px); line-height: 1.1;
+  letter-spacing: .08em; color: var(--ink); min-height: 44px;
+}
+.lobby-body { display: flex; flex-direction: column; gap: 11px; overflow-y: auto; min-height: 0; margin: 0 -14px; padding: 2px 14px 4px; }
+.teams { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.team { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.team h3 { font-size: 16px; }
+.team.a h3 { color: var(--team-a-ink); }
+.team.b h3 { color: var(--tomato-deep); }
+.teams.one { grid-template-columns: 1fr; }
+.teams.one .team { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 8px; }
+.teams.one h3 { grid-column: 1 / -1; }
+.seat {
+  display: flex; align-items: center; gap: 7px; min-height: 48px; padding: 4px 7px; border-radius: 10px; min-width: 0;
+  background: rgba(29, 168, 232, .16); border: 2px solid rgba(13, 116, 181, .55);
+}
+.team.b .seat { background: rgba(242, 68, 42, .13); border-color: rgba(181, 45, 27, .5); }
+.team.f .seat { background: rgba(255, 197, 49, .22); border-color: rgba(156, 100, 4, .5); }
+.seat.you { box-shadow: 0 0 0 2px var(--ochre); border-color: var(--ink) !important; }
+.seat.empty { background: rgba(36, 21, 15, .05) !important; border: 2px dashed rgba(36, 21, 15, .28) !important; }
+.seat.away svg { opacity: .4; }
+.seat > svg { width: 34px; height: 34px; flex: 0 0 auto; }
+.seat .bot { width: 34px; height: 34px; flex: 0 0 auto; border-radius: 50%; background: rgba(36, 21, 15, .1); }
+.seat div { min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
+.seat div span { font-size: 15px; font-weight: 900; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.seat.empty div span { color: var(--on-paper-dim); font-weight: 700; }
+.seat small { font-size: 12px; font-weight: 800; color: var(--on-paper-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lobby-opts { display: flex; flex-direction: column; }
+.lobby-info { font-size: 15px; font-weight: 700; color: var(--on-paper-dim); }
+.lobby-wait { text-align: center; font-size: 17px; font-weight: 800; color: var(--ink); padding: 6px 0; }
+
+.hud-note {
+  position: absolute; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 104px); transform: translateX(-50%);
+  width: max-content; max-width: 86%; text-align: center; font-size: 15px; font-weight: 800; color: var(--paper-ink);
+  background: var(--paper); border: var(--bd); box-shadow: 0 4px 0 var(--ink); padding: 7px 13px; border-radius: 10px;
+}
+
 #toast {
   position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 104px); z-index: 30;
   transform: translateX(-50%); background: var(--paper); color: var(--paper-ink);
   border: var(--bd); box-shadow: 0 4px 0 var(--ink);
-  padding: 9px 18px; border-radius: 99px; font-size: 15px; font-weight: 900;
-  pointer-events: none; white-space: nowrap; max-width: 92vw; overflow: hidden; text-overflow: ellipsis;
+  padding: 9px 18px; border-radius: 22px; font-size: 15px; font-weight: 900;
+  pointer-events: none; width: max-content; max-width: 92vw; text-align: center;
 }
+/* in a room the bottom belongs to the start button */
+#screen-lobby.show ~ #toast { top: calc(env(safe-area-inset-top, 0px) + 8px); bottom: auto; }
 
 :focus-visible { outline: 3px solid var(--ochre); outline-offset: 3px; }
 button:focus:not(:focus-visible) { outline: none; }
@@ -609,6 +678,7 @@ button:focus:not(:focus-visible) { outline: none; }
   .title .t-feira { font-size: clamp(52px, 16vw, 84px); }
   .title .t-furiosa { font-size: clamp(50px, 15.5vw, 82px); }
   .btn-big { min-height: 56px; font-size: 25px; }
+  .menu-actions .btn-friends { min-height: 46px; padding-block: 8px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

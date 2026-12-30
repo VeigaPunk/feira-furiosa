@@ -12,7 +12,9 @@ const DEFAULT = {
   diff: 'normal',
   arena: 0,
   wins: 0,
-  matches: 0
+  matches: 0,
+  name: '',      // online: the name others see
+  room: null     // online: { code, secret, at } of the last room joined, to take the same place again
 };
 
 export const UP_COST = [50, 110, 220];

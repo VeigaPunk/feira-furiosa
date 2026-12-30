@@ -69,6 +69,14 @@
       <path d="M7 4.5L20 12 7 19.5z" fill="currentColor" stroke="#24150f" stroke-width="1.8" stroke-linejoin="round"/>
     </symbol>
 
+    <symbol id="i-friends" viewBox="0 0 24 24">
+      <path d="M15.5 21c0-4 1-6.5 3.2-6.5S22.5 17 22.5 21zM1.5 21c0-4 1.6-6.5 3.8-6.5S8.5 17 8.5 21z" fill="currentColor" stroke="#24150f" stroke-width="1.6" stroke-linejoin="round"/>
+      <circle cx="18.7" cy="10.8" r="2.7" fill="currentColor" stroke="#24150f" stroke-width="1.6"/>
+      <circle cx="5.3" cy="10.8" r="2.7" fill="currentColor" stroke="#24150f" stroke-width="1.6"/>
+      <path d="M6.5 21.5c0-5 2-8 5.5-8s5.5 3 5.5 8z" fill="currentColor" stroke="#24150f" stroke-width="1.8" stroke-linejoin="round"/>
+      <circle cx="12" cy="7.5" r="4" fill="currentColor" stroke="#24150f" stroke-width="1.8"/>
+    </symbol>
+
     <!-- weapon / ammo icons -->
     <symbol id="w-coco" viewBox="0 0 24 24">
       <circle cx="12" cy="12.5" r="9" fill="#8b5a2e" stroke="#24150f" stroke-width="2"/>
@@ -147,6 +155,7 @@
     <div class="rs-txt" id="respawn-txt">Back in the market</div>
   </div>
   <div class="hud-hint" id="hud-hint"></div>
+  <div class="hud-note hide" id="hud-note" role="status"></div>
   <div class="crate-arrow hide" id="crate-arrow" aria-hidden="true">
     <div class="arrow-rot" id="arrow-rot">
       <svg viewBox="0 0 32 32" width="32" height="32">
@@ -210,6 +219,10 @@
       <button class="btn btn-primary btn-big" id="btn-play">
         <span data-i18n="play">Play</span>
         <svg class="ic"><use href="#i-play"/></svg>
+      </button>
+      <button class="btn btn-friends" id="btn-friends">
+        <svg class="ic"><use href="#i-friends"/></svg>
+        <span data-i18n="withFriends">With friends</span>
       </button>
       <div class="menu-sub-row">
         <button class="btn btn-ghost" id="btn-howto" data-i18n="howto">How to play</button>
@@ -297,12 +310,80 @@
   </div>
 </section>
 
+<!-- with friends: create a room or join one -->
+<section id="screen-online" class="screen overlay">
+  <div class="sheet">
+    <div class="tape" aria-hidden="true"></div>
+    <p class="kicker" data-i18n="onlineKicker">Up to six people</p>
+    <h2 data-i18n="withFriends">With friends</h2>
+    <label class="field">
+      <span class="opt-label" data-i18n="yourName">Your name</span>
+      <input id="on-name" type="text" maxlength="12" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done">
+    </label>
+    <button class="btn btn-primary" id="btn-room-new" data-i18n="createRoom">Create a room</button>
+    <p class="or" data-i18n="orJoin">or join one</p>
+    <div class="code-row">
+      <input id="on-code" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" data-i18n-placeholder="roomCode" data-i18n-aria="roomCode">
+      <button class="btn btn-ghost" id="btn-room-join" data-i18n="joinRoom">Join</button>
+    </div>
+    <p class="net-msg hide" id="on-msg" role="status"></p>
+    <button class="btn btn-ghost" id="btn-online-back" data-i18n="goBack">Back</button>
+  </div>
+</section>
+
+<!-- the room -->
+<section id="screen-lobby" class="screen overlay">
+  <div class="sheet lobby-sheet">
+    <div class="tape" aria-hidden="true"></div>
+    <div class="lobby-head">
+      <div>
+        <p class="kicker" data-i18n="roomCode">Room code</p>
+        <button class="room-code" id="lobby-code"></button>
+      </div>
+      <button class="btn btn-friends" id="btn-invite" data-i18n="invite">Invite</button>
+    </div>
+    <div class="lobby-body">
+      <div class="teams" id="lobby-teams"></div>
+      <button class="btn btn-ghost btn-slim" id="btn-team" data-i18n="changeTeam">Change team</button>
+      <div class="opt-block">
+        <span class="opt-label" data-i18n="yourVendor">Your vendor</span>
+        <div class="vendor-strip" id="lobby-vendors" role="group"></div>
+      </div>
+      <div class="setup-opts lobby-opts" id="lobby-opts">
+        <div class="opt-row">
+          <span class="opt-label" data-i18n="mode">Mode</span>
+          <div class="seg wide" id="lobby-mode" role="group">
+            <button class="seg-btn" data-mode="crate" data-i18n="modeCrate">Golden Crate</button>
+            <button class="seg-btn" data-mode="storm" data-i18n="modeStorm">Last Stall</button>
+          </div>
+        </div>
+        <div class="opt-row">
+          <span class="opt-label" data-i18n="arena">Arena</span>
+          <div class="seg wide" id="lobby-arena" role="group"></div>
+        </div>
+        <div class="opt-row">
+          <span class="opt-label" data-i18n="difficulty">Bots</span>
+          <div class="seg wide" id="lobby-diff" role="group">
+            <button class="seg-btn" data-diff="easy" data-i18n="easy">Easy</button>
+            <button class="seg-btn" data-diff="normal" data-i18n="normal">Normal</button>
+            <button class="seg-btn" data-diff="hard" data-i18n="hard">Hard</button>
+          </div>
+        </div>
+      </div>
+      <p class="lobby-info" id="lobby-info"></p>
+    </div>
+    <p class="lobby-wait" id="lobby-wait" role="status"></p>
+    <button class="btn btn-fight" id="btn-start" data-i18n="fight">Fight</button>
+    <button class="btn btn-ghost btn-slim" id="btn-room-leave" data-i18n="leaveRoom">Leave the room</button>
+  </div>
+</section>
+
 <!-- pause -->
 <section id="screen-pause" class="screen overlay">
   <div class="sheet">
     <div class="tape" aria-hidden="true"></div>
     <p class="kicker" data-i18n="kicker">Street market</p>
-    <h2 data-i18n="paused">Paused</h2>
+    <h2 id="pause-title" data-i18n="paused">Paused</h2>
     <button class="btn btn-primary" id="btn-resume" data-i18n="resume">Resume</button>
     <button class="btn btn-ghost" id="btn-restart" data-i18n="restart">Restart</button>
     <button class="btn btn-ghost" id="btn-quit" data-i18n="quit">Quit to menu</button>

@@ -658,6 +658,8 @@ export function renderGame(world, dt, t) {
     } else if (world.crate) {
       // spectate the crate while waiting to respawn in crate mode
       focusX = world.crate.x; focusZ = world.crate.z;
+    } else if (world.watch) {
+      focusX = world.watch.x; focusZ = world.watch.z;
     }
     applyCamera(world.arena, false, dt);
   }
