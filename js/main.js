@@ -516,10 +516,11 @@ function frame(now) {
       else if (avg < 0.019 && dpr < 1.5) R.setDPR(Math.min(1.5, dpr + 0.1));
     }
   }
-  tick(dt);
+  tick(dt, Math.min(0.25, Math.max(dt, rawDt)));
 }
 
-function tick(dt) {
+// `real` is the time that passed: an online match keeps to it, however slowly this phone draws.
+function tick(dt, real = dt) {
   clock += dt;
 
   if (state.name === 'menu' || state.name === 'loading') {
@@ -565,7 +566,7 @@ function tick(dt) {
       }
 
       if (!world.online) E.step(world, dt);
-      handleEvents(world, world.online ? Online.frame(world, dt) : E.drainEvents(world));
+      handleEvents(world, world.online ? Online.frame(world, real) : E.drainEvents(world));
       if (world.online) UI.note(Online.note(world));
       if (world.over) finishMatch();
       updateMusicIntensity(world);

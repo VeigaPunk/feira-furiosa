@@ -328,7 +328,7 @@ function begin() {
 export function frame(world, dt) {
   let events = [];
   if (net && net.world === world) {
-    step(world, dt);
+    for (let left = dt; left > 0.0005 && !world.over; left -= 0.05) step(world, Math.min(left, 0.05));
     events = drainEvents(world);
     net.host.frame(dt, events);
     if (world.over) { net.host.finish(); net.world = null; }
