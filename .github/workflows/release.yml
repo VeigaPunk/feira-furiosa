@@ -20,12 +20,12 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      TAG: v1.0.0
-      TITLE: Feira Furiosa 1.0.0
+      TAG: v1.1.0
+      TITLE: Feira Furiosa 1.1.0
       APK: feira-furiosa.apk
-      SHA256: 19a754c30d304bea6387f718a9b79191e5a42a69bcfe01be40d664ce85b98e68
-      SOURCE: d6b1cd93d1a2696996f98f2785e5752925b99b50 # the commit the APK was built from
-      DOWNLOADS: 5b29850efe3eb73674920ab5802a1f8f8f92f5fd # the downloads branch commit that holds it
+      SHA256: 88e88b84669b1e194e5eae9a67f2882e5e52496268318733e939586f336329c3
+      SOURCE: 0a81451c29088975af2af74627cc46cd413ac4fc # the commit the APK was built from
+      DOWNLOADS: 09edd280bf0cf033e0a7379b6d12d571a285953f # the downloads branch commit that holds it
     steps:
       - run: |
           set -euo pipefail
